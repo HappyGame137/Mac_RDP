@@ -1,7 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
 
-preset="${1:-video}"
+preset="${1:-quality}"
 session_mode="${2:-desktop}"
 remote_program="${3:-}"
 
@@ -40,42 +40,47 @@ args=(
   "/log-level:INFO"
   "/log-filters:com.freerdp.core.multitransport:DEBUG,com.freerdp.channels.rdpgfx.client:DEBUG,com.freerdp.codec:INFO,com.freerdp.channels.video.client:DEBUG,com.freerdp.channels.rail.client:DEBUG,com.freerdp.channels.drdynvc.client:INFO"
   "+heartbeat"
+  "-async-update"
   "+async-channels"
   "/clipboard"
+  "-wallpaper" "-themes" "-menu-anims" "-window-drag" "+fonts"
   # FreeRDP 3.30 client-side UDP multitransport returns E_ABORT.
   "-multitransport"
   "+auto-reconnect"
   "/auto-reconnect-max-retries:5"
-  "/scale-desktop:200"
-  "/scale-device:180"
 )
 
+export SDL_RENDER_VSYNC=1
 case "$preset" in
   latency)
-    args+=("+async-update" "/frame-ack:1" "/w:4096" "/h:1716" "/gfx:AVC420" "/audio-mode:none" "-wallpaper" "-themes" "-menu-anims" "-window-drag" "+fonts")
+    args+=("/frame-ack:1" "/gfx:AVC420" "/audio-mode:none")
     desktop_size='4096x1716'
     export SDL_RENDER_VSYNC=0
     ;;
   balanced)
-    args+=("+async-update" "/frame-ack:2" "/w:3072" "/h:1288" "/gfx:AVC420" "/audio-mode:redirect" "-wallpaper" "-themes" "-menu-anims" "-window-drag" "+fonts")
+    args+=("/frame-ack:2" "/gfx:AVC420" "/audio-mode:redirect")
     desktop_size='3072x1288'
-    export SDL_RENDER_VSYNC=1
     ;;
   video)
-    args+=("+async-update" "/frame-ack:4" "/w:4096" "/h:1716" "/gfx:AVC420" "+video" "/audio-mode:redirect" "-wallpaper" "-themes" "-menu-anims" "-window-drag" "+fonts")
-    desktop_size='4096x1716'
-    export SDL_RENDER_VSYNC=1
+    args+=("/frame-ack:4" "/gfx:AVC420" "/audio-mode:redirect")
+    desktop_size='3072x1288'
     ;;
   quality)
-    args+=("-async-update" "/frame-ack:2" "/w:4096" "/h:1716" "/gfx:AVC444" "/audio-mode:redirect" "+wallpaper" "+themes" "+menu-anims" "+window-drag" "+fonts")
+    args+=("/frame-ack:2" "/gfx:AVC444" "/audio-mode:redirect")
     desktop_size='4096x1716'
-    export SDL_RENDER_VSYNC=1
     ;;
   *)
     print -u2 "Unknown preset: $preset (latency|balanced|video|quality)"
     exit 2
     ;;
 esac
+
+args+=("/w:${desktop_size%x*}" "/h:${desktop_size#*x}")
+if [[ "$desktop_size" == '3072x1288' ]]; then
+  args+=("/scale-desktop:150" "/scale-device:140")
+else
+  args+=("/scale-desktop:200" "/scale-device:180")
+fi
 
 case "$session_mode" in
   desktop)

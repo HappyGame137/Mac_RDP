@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Darwin
 import Foundation
 
 @MainActor
@@ -27,7 +28,8 @@ final class AppViewModel: ObservableObject {
     private var process: Process?
     private var outputPipe: Pipe?
     private var sessionLogHandle: FileHandle?
-    private var performanceTimer: Timer?
+    private var freeRDPRefresh: Task<Void, Never>?
+    private var performanceTask: Task<Void, Never>?
     private var lastCredentialAccount = ""
     private var lastObservedTransport = TransportState.waiting
 
@@ -97,40 +99,24 @@ final class AppViewModel: ObservableObject {
     }
 
     func refreshFreeRDP() {
+        freeRDPRefresh?.cancel()
         freeRDPPath = FreeRDPCommandBuilder.findBinary()
+        usesVideoToolbox = false
         guard let path = freeRDPPath else {
             freeRDPVersion = "未安装"
             return
         }
-
-        let versionProcess = Process()
-        let pipe = Pipe()
-        versionProcess.executableURL = URL(fileURLWithPath: path)
-        versionProcess.arguments = ["/version"]
-        versionProcess.standardOutput = pipe
-        versionProcess.standardError = pipe
-        do {
-            try versionProcess.run()
-            versionProcess.waitUntilExit()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let output = String(decoding: data, as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            freeRDPVersion = output.isEmpty ? "已安装" : output
-        } catch {
-            freeRDPVersion = "无法启动"
-        }
-
-        let configProcess = Process()
-        let configPipe = Pipe()
-        configProcess.executableURL = URL(fileURLWithPath: path)
-        configProcess.arguments = ["/buildconfig"]
-        configProcess.standardOutput = configPipe
-        configProcess.standardError = configPipe
-        if (try? configProcess.run()) != nil {
-            configProcess.waitUntilExit()
-            let data = configPipe.fileHandleForReading.readDataToEndOfFile()
-            let buildConfig = String(decoding: data, as: UTF8.self)
-            usesVideoToolbox = buildConfig.contains("WITH_VIDEOTOOLBOX=ON")
+        freeRDPVersion = "检查中…"
+        freeRDPRefresh = Task { [weak self] in
+            let details = await Task.detached(priority: .utility) {
+                let version = try? ProcessOutput.capture(path, ["/version"])
+                let config = try? ProcessOutput.capture(path, ["/buildconfig"])
+                return (version?.text.trimmingCharacters(in: .whitespacesAndNewlines),
+                        config?.text.contains("WITH_VIDEOTOOLBOX=ON") == true)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            self.freeRDPVersion = details.0.map { $0.isEmpty ? "已安装" : $0 } ?? "无法启动"
+            self.usesVideoToolbox = details.1
         }
     }
 
@@ -245,8 +231,8 @@ final class AppViewModel: ObservableObject {
                 self.outputPipe?.fileHandleForReading.readabilityHandler = nil
                 try? self.sessionLogHandle?.close()
                 self.sessionLogHandle = nil
-                self.performanceTimer?.invalidate()
-                self.performanceTimer = nil
+                self.performanceTask?.cancel()
+                self.performanceTask = nil
                 self.isRunning = false
                 self.process = nil
                 self.statusText = process.terminationStatus == 0
@@ -256,6 +242,10 @@ final class AppViewModel: ObservableObject {
         }
 
         do {
+            if launchPlan.standardInput != nil,
+               fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) == -1 {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
             try launchedProcess.run()
             process = launchedProcess
             outputPipe = pipe
@@ -264,15 +254,28 @@ final class AppViewModel: ObservableObject {
             startPerformanceSampling(for: launchedProcess)
 
             if let standardInput = launchPlan.standardInput {
-                input.fileHandleForWriting.write(standardInput)
-                try? input.fileHandleForWriting.close()
+                let writer = input.fileHandleForWriting
+                Task { [weak self] in
+                    do {
+                        try await Task.detached(priority: .userInitiated) {
+                            defer { try? writer.close() }
+                            try writer.write(contentsOf: standardInput)
+                        }.value
+                    } catch {
+                        guard let self, self.process == nil || self.process === launchedProcess else { return }
+                        if self.process === launchedProcess, launchedProcess.isRunning {
+                            launchedProcess.terminate()
+                        }
+                        self.errorMessage = "无法向 FreeRDP 写入连接参数：\(error.localizedDescription)"
+                    }
+                }
             }
         } catch {
             pipe.fileHandleForReading.readabilityHandler = nil
             try? sessionLogHandle?.close()
             sessionLogHandle = nil
-            performanceTimer?.invalidate()
-            performanceTimer = nil
+            performanceTask?.cancel()
+            performanceTask = nil
             errorMessage = "启动失败：\(error.localizedDescription)"
             statusText = "启动失败"
         }
@@ -368,53 +371,41 @@ final class AppViewModel: ObservableObject {
     }
 
     private func startPerformanceSampling(for launchedProcess: Process) {
-        performanceTimer?.invalidate()
+        performanceTask?.cancel()
         clientCPUPercent = nil
         clientMemoryMB = nil
-        performanceTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self, weak launchedProcess] _ in
-            guard let launchedProcess, launchedProcess.isRunning else { return }
-            let sampler = Process()
-            let pipe = Pipe()
-            sampler.executableURL = URL(fileURLWithPath: "/bin/ps")
-            sampler.arguments = ["-p", String(launchedProcess.processIdentifier), "-o", "%cpu=,rss="]
-            sampler.standardOutput = pipe
-            sampler.standardError = FileHandle.nullDevice
-            guard (try? sampler.run()) != nil else { return }
-            sampler.waitUntilExit()
-            let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            let fields = output.split(whereSeparator: { $0.isWhitespace })
-            guard fields.count >= 2, let cpu = Double(fields[0]), let rssKB = Double(fields[1]) else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.clientCPUPercent = cpu
-                self.clientMemoryMB = rssKB / 1024
-                self.appendLog(String(format: "[PERF] client_cpu=%.1f%% rss=%.0fMB\n", cpu, rssKB / 1024))
-                self.sampleActualTransport(processIdentifier: launchedProcess.processIdentifier)
+        let pid = String(launchedProcess.processIdentifier)
+        performanceTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(3))
+                } catch {
+                    return
+                }
+                guard self?.process?.isRunning == true else { return }
+                let sample = await Task.detached(priority: .utility) { () -> (cpu: Double, memoryMB: Double, sockets: String?)? in
+                    guard let metrics = try? ProcessOutput.capture("/bin/ps", ["-p", pid, "-o", "%cpu=,rss="],
+                                                                   includingStandardError: false) else { return nil }
+                    let fields = metrics.text.split(whereSeparator: { $0.isWhitespace })
+                    guard fields.count >= 2, let cpu = Double(fields[0]), let rssKB = Double(fields[1]) else {
+                        return nil
+                    }
+                    let sockets = try? ProcessOutput.capture("/usr/sbin/lsof", ["-nP", "-a", "-p", pid, "-iTCP", "-iUDP"],
+                                                             includingStandardError: false)
+                    return (cpu, rssKB / 1024, sockets?.text)
+                }.value
+                guard !Task.isCancelled, let self, self.process?.isRunning == true else { return }
+                guard let sample else { continue }
+                self.clientCPUPercent = sample.cpu
+                self.clientMemoryMB = sample.memoryMB
+                self.appendLog(String(format: "[PERF] client_cpu=%.1f%% rss=%.0fMB\n", sample.cpu, sample.memoryMB))
+                if let sockets = sample.sockets,
+                   let observed = self.signals.observeSocketTable(sockets, host: self.configuration.host),
+                   observed != self.lastObservedTransport {
+                    self.lastObservedTransport = observed
+                    self.appendLog("[PERF] actual_transport=\(observed.rawValue)\n")
+                }
             }
-        }
-    }
-
-    private func sampleActualTransport(processIdentifier: Int32) {
-        let sampler = Process()
-        let pipe = Pipe()
-        sampler.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
-        sampler.arguments = [
-            "-nP", "-a", "-p", String(processIdentifier), "-iTCP", "-iUDP"
-        ]
-        sampler.standardOutput = pipe
-        sampler.standardError = FileHandle.nullDevice
-        guard (try? sampler.run()) != nil else { return }
-        sampler.waitUntilExit()
-        let output = String(
-            decoding: pipe.fileHandleForReading.readDataToEndOfFile(),
-            as: UTF8.self
-        )
-        guard let observed = signals.observeSocketTable(output, host: configuration.host) else {
-            return
-        }
-        if observed != lastObservedTransport {
-            lastObservedTransport = observed
-            appendLog("[PERF] actual_transport=\(observed.rawValue)\n")
         }
     }
 

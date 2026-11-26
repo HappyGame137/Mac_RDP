@@ -1,0 +1,1380 @@
+diff --git a/client/Android/Studio/aFreeRDP/build.gradle b/client/Android/Studio/aFreeRDP/build.gradle
+index 15dcb58..6251a14 100644
+--- a/client/Android/Studio/aFreeRDP/build.gradle
++++ b/client/Android/Studio/aFreeRDP/build.gradle
+@@ -2,9 +2,12 @@ apply plugin: 'com.android.application'
+ android {
+     compileSdkVersion = rootProject.ext.compileApi
+     buildToolsVersion = rootProject.ext.toolsVersion
++    ndkVersion = rootProject.ext.ndkVersion
+ 
+     defaultConfig {
+-        applicationId "com.freerdp.afreerdp"
++        applicationId "com.happygame137.androidrdp"
++        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
++        ndk { abiFilters "arm64-v8a" }
+         minSdkVersion rootProject.ext.minApi
+         targetSdkVersion rootProject.ext.targetApi
+         versionName = rootProject.ext.versionName
+@@ -45,7 +48,7 @@ android {
+             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.txt'
+         }
+         debug {
+-            jniDebuggable true
++            jniDebuggable false
+         }
+         qa {
+             jniDebuggable true
+@@ -58,5 +61,8 @@ android {
+ }
+ 
+ dependencies {
++    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
++    androidTestImplementation 'androidx.test:runner:1.6.2'
+     implementation project(':freeRDPCore')
++    implementation 'androidx.core:core:1.19.0'
+ }
+diff --git a/client/Android/Studio/freeRDPCore/build.gradle b/client/Android/Studio/freeRDPCore/build.gradle
+index a9337c8..42a183f 100644
+--- a/client/Android/Studio/freeRDPCore/build.gradle
++++ b/client/Android/Studio/freeRDPCore/build.gradle
+@@ -35,7 +35,7 @@ android {
+             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.txt'
+         }
+         debug {
+-            jniDebuggable true
++            jniDebuggable false
+         }
+         qa {
+             jniDebuggable false
+diff --git a/client/Android/Studio/freeRDPCore/src/main/AndroidManifest.xml b/client/Android/Studio/freeRDPCore/src/main/AndroidManifest.xml
+index e44f97b..19d2638 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/AndroidManifest.xml
++++ b/client/Android/Studio/freeRDPCore/src/main/AndroidManifest.xml
+@@ -1,132 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:installLocation="auto">
+-
++<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     <uses-permission android:name="android.permission.INTERNET" />
+-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+-        android:maxSdkVersion="32" />
+-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+-        android:maxSdkVersion="32" />
+-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+-    <uses-permission android:name="android.permission.CAMERA" />
+-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+-
+-    <supports-screens
+-        android:anyDensity="true"
+-        android:largeScreens="true"
+-        android:normalScreens="true"
+-        android:smallScreens="true"
+-        android:xlargeScreens="true" />
+-
+-    <application
+-        android:theme="@style/Theme.Main"
+-        android:resizeableActivity="true"
+-        >
+-        <meta-data android:name="com.samsung.android.keepalive.density" android:value="true"/>
+-        <!-- Activity to create shortcuts -->
+-        <activity
+-            android:exported="true"
+-            android:name=".presentation.ShortcutsActivity"
+-            android:label="@string/title_create_shortcut"
+-            android:theme="@style/Theme.Main">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </activity>
+-
+-        <!-- It is recommended that you use an activity-alias to provide the "CREATE_SHORTCUT" -->
+-        <!-- intent-filter.  This gives you a way to set the text (and optionally the -->
+-        <!-- icon) that will be seen in the launcher's create-shortcut user interface. -->
+-        <activity-alias
+-            android:exported="true"
+-            android:name=".presentation.CreateShortcuts"
+-            android:label="@string/title_create_shortcut"
+-            android:targetActivity=".presentation.ShortcutsActivity">
+-
+-            <!-- This intent-filter allows your shortcuts to be created in the launcher. -->
+-            <intent-filter>
+-                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+-
+-                <category android:name="android.intent.category.DEFAULT" />
+-            </intent-filter>
+-        </activity-alias>
+-
+-        <activity
+-            android:exported="false"
+-            android:name=".presentation.BookmarkActivity"
+-            android:label="@string/title_bookmark_settings"
+-            android:theme="@style/Theme.Main" />
+-        <activity
+-            android:exported="true"
+-            android:name=".presentation.ApplicationSettingsActivity"
+-            android:label="@string/title_application_settings"
+-            android:theme="@style/Theme.Main"
+-            android:windowSoftInputMode="stateHidden" />
+-        <activity
+-            android:exported="true"
+-            android:name=".presentation.SessionActivity"
+-            android:theme="@style/Theme.Main.Session"
+-            android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|density|screenLayout|navigation"
+-            android:windowSoftInputMode="adjustResize"
+-            android:taskAffinity="com.freerdp.session"
+-            android:documentLaunchMode="always"
+-            android:autoRemoveFromRecents="true">
+-            <!--android:configChanges="orientation|keyboardHidden|screenSize|keyboard"-->
+-            <intent-filter>
+-                <action android:name="android.intent.action.VIEW" />
+-
+-                <category android:name="android.intent.category.DEFAULT" />
+-                <category android:name="android.intent.category.BROWSABLE" />
+-
+-                <data
+-                    android:host="*"
+-                    android:scheme="freerdp" />
+-            </intent-filter>
+-        </activity>
+-        <activity
+-            android:exported="true"
+-            android:name=".presentation.AboutActivity"
+-            android:label="@string/title_about"
+-            android:theme="@style/Theme.Main"
+-            android:configChanges="orientation|keyboardHidden|screenSize" />
+-        <activity
+-            android:exported="true"
+-            android:name=".presentation.HelpActivity"
+-            android:label="@string/title_help"
+-            android:theme="@style/Theme.Main"
+-            android:configChanges="orientation|keyboardHidden|screenSize" />
+-
+-        <activity
+-            android:exported="false"
+-            android:name=".presentation.PrintProxyActivity"
+-            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+-            android:excludeFromRecents="true" />
+-
+-        <provider
+-            android:name=".utils.ClipboardImageProvider"
+-            android:authorities="com.freerdp.freerdpcore.clipboard"
+-            android:exported="false"
+-            android:grantUriPermissions="true" />
+-
+-        <service
+-            android:name=".presentation.KeyboardAccessibilityService"
+-            android:label="@string/accessibility_keyboard_label"
+-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+-            android:enabled="true"
+-            android:exported="false">
+-            <intent-filter>
+-                <action android:name="android.accessibilityservice.AccessibilityService" />
+-            </intent-filter>
+-            <meta-data
+-                android:name="android.accessibilityservice"
+-                android:resource="@xml/keyboard_accessibility_service" />
+-        </service>
+-
+-    </application>
+-
+ </manifest>
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
+index 1c4f0dc..5f78736 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_cliprdr.c
+@@ -574,7 +574,9 @@ BOOL android_cliprdr_uninit(androidContext* afc, CliprdrClientContext* cliprdr)
+ 
+ 	cliprdr->custom = nullptr;
+ 	afc->cliprdr = nullptr;
++	afc->clipboardSync = FALSE;
+ 	ClipboardDestroy(afc->clipboard);
++	afc->clipboard = nullptr;
+ 	(void)CloseHandle(afc->clipboardRequestEvent);
+ 	return TRUE;
+ }
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_disp.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_disp.c
+index c76f8e5..55e1836 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_disp.c
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_disp.c
+@@ -26,9 +26,19 @@
+ #include <freerdp/client/disp.h>
+ 
+ #include "android_disp.h"
++#include "android_jni_callback.h"
+ 
+ #define TAG CLIENT_TAG("android.disp")
+ 
++static UINT android_disp_caps(DispClientContext* disp, UINT32 monitors, UINT32 areaA, UINT32 areaB)
++{
++	androidContext* afc = disp->custom;
++	afc->dispMaxArea = monitors > 0 ? (UINT64)areaA * areaB : 0;
++	freerdp_callback("OnDisplayControlReady", "(JZ)V", (jlong)afc->common.context.instance,
++	                 afc->dispMaxArea > 0 ? JNI_TRUE : JNI_FALSE);
++	return CHANNEL_RC_OK;
++}
++
+ BOOL android_disp_init(androidContext* afc, DispClientContext* disp)
+ {
+ 	WINPR_ASSERT(afc);
+@@ -36,6 +46,7 @@ BOOL android_disp_init(androidContext* afc, DispClientContext* disp)
+ 
+ 	afc->disp = disp;
+ 	disp->custom = afc;
++	disp->DisplayControlCaps = android_disp_caps;
+ 
+ 	WLog_DBG(TAG, "disp channel connected");
+ 	return TRUE;
+@@ -47,6 +58,8 @@ BOOL android_disp_uninit(androidContext* afc, DispClientContext* disp)
+ 	WINPR_UNUSED(disp);
+ 
+ 	afc->disp = nullptr;
++	afc->dispMaxArea = 0;
++	freerdp_callback("OnDisplayControlReady", "(JZ)V", (jlong)afc->common.context.instance, JNI_FALSE);
+ 	WLog_DBG(TAG, "disp channel disconnected");
+ 	return TRUE;
+ }
+@@ -56,7 +69,7 @@ BOOL android_disp_send_monitor_layout(androidContext* afc, UINT32 width, UINT32
+ 	WINPR_ASSERT(afc);
+ 
+ 	DispClientContext* disp = afc->disp;
+-	if (!disp || !disp->SendMonitorLayout)
++	if (!disp || !disp->SendMonitorLayout || (UINT64)width * height > afc->dispMaxArea)
+ 	{
+ 		WLog_WARN(TAG, "disp channel not available");
+ 		return FALSE;
+@@ -71,7 +84,7 @@ BOOL android_disp_send_monitor_layout(androidContext* afc, UINT32 width, UINT32
+ 	layout.Height = height;
+ 	layout.PhysicalWidth = 0;
+ 	layout.PhysicalHeight = 0;
+-	layout.Orientation = freerdp_settings_get_uint16(settings, FreeRDP_DesktopOrientation);
++	layout.Orientation = width >= height ? ORIENTATION_LANDSCAPE : ORIENTATION_PORTRAIT;
+ 	layout.DesktopScaleFactor = freerdp_settings_get_uint32(settings, FreeRDP_DesktopScaleFactor);
+ 	layout.DeviceScaleFactor = freerdp_settings_get_uint32(settings, FreeRDP_DeviceScaleFactor);
+ 
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
+index 614f85a..6864e90 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.c
+@@ -22,6 +22,7 @@
+ 
+ #include "android_freerdp.h"
+ #include "android_cliprdr.h"
++#include "android_disp.h"
+ 
+ /* Merges a pure move into a pure move still waiting at the tail of the queue */
+ WINPR_ATTR_NODISCARD
+@@ -180,6 +181,11 @@ static BOOL android_process_event(ANDROID_EVENT_QUEUE* queue, freerdp* inst)
+ 			case EVENT_TYPE_CLIPBOARD:
+ 			{
+ 				ANDROID_EVENT_CLIPBOARD* clipboard_event = (ANDROID_EVENT_CLIPBOARD*)event;
++				if (!afc->clipboard)
++				{
++					rc = TRUE;
++					break;
++				}
+ 				const char* mimeType = clipboard_event->mimeType;
+ 				UINT32 formatId = ClipboardRegisterFormat(afc->clipboard, mimeType);
+ 				UINT32 size = clipboard_event->data_length;
+@@ -189,7 +195,19 @@ static BOOL android_process_event(ANDROID_EVENT_QUEUE* queue, freerdp* inst)
+ 				else
+ 					ClipboardEmpty(afc->clipboard);
+ 
+-				rc = (android_cliprdr_send_client_format_list(afc->cliprdr) == CHANNEL_RC_OK);
++				if (afc->clipboardSync &&
++				    android_cliprdr_send_client_format_list(afc->cliprdr) != CHANNEL_RC_OK)
++					WLog_DBG(TAG, "Clipboard offer could not be sent");
++				rc = TRUE;
++			}
++			break;
++
++			case EVENT_TYPE_MONITOR_LAYOUT:
++			{
++				const ANDROID_EVENT_MONITOR_LAYOUT* layout = (const ANDROID_EVENT_MONITOR_LAYOUT*)event;
++				if (!android_disp_send_monitor_layout(afc, layout->width, layout->height))
++					WLog_DBG(TAG, "Remote desktop size request could not be sent");
++				rc = TRUE;
+ 			}
+ 			break;
+ 
+@@ -479,6 +497,10 @@ void android_event_free(ANDROID_EVENT* event)
+ 			android_event_clipboard_free((ANDROID_EVENT_CLIPBOARD*)event);
+ 			break;
+ 
++		case EVENT_TYPE_MONITOR_LAYOUT:
++			free(event);
++			break;
++
+ 		default:
+ 			break;
+ 	}
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.h b/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.h
+index 65321cc..ab871e9 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.h
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_event.h
+@@ -20,6 +20,7 @@
+ #define EVENT_TYPE_DISCONNECT 3
+ #define EVENT_TYPE_KEY_UNICODE 4
+ #define EVENT_TYPE_CLIPBOARD 5
++#define EVENT_TYPE_MONITOR_LAYOUT 6
+ 
+ typedef struct
+ {
+@@ -49,6 +50,13 @@ typedef struct
+ 	char* mimeType;
+ } ANDROID_EVENT_CLIPBOARD;
+ 
++typedef struct
++{
++	int type;
++	UINT32 width;
++	UINT32 height;
++} ANDROID_EVENT_MONITOR_LAYOUT;
++
+ typedef struct
+ {
+ 	size_t size;
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c
+index 8bf7f7c..7f8cff7 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.c
+@@ -24,6 +24,7 @@
+ 
+ #include <winpr/assert.h>
+ #include <winpr/image.h>
++#include <winpr/interlocked.h>
+ 
+ #include <freerdp/graphics.h>
+ #include <freerdp/codec/rfx.h>
+@@ -71,6 +72,56 @@ static jmethodID gOnRailWindowUpdateMethod;
+ 
+ static UINT android_UpdateWindowFromSurface(RdpgfxClientContext* context, gdiGfxSurface* surface);
+ 
++static UINT android_gfx_caps_confirm(RdpgfxClientContext* gfx, const RDPGFX_CAPS_CONFIRM_PDU* caps)
++{
++	rdpGdi* gdi = gfx->custom;
++	androidContext* ctx = (androidContext*)gdi->context;
++	const UINT status = IFCALLRESULT(CHANNEL_RC_OK, ctx->originalCapsConfirm, gfx, caps);
++	if ((status == CHANNEL_RC_OK) && caps && caps->capsSet)
++		freerdp_callback("OnGraphicsCapabilities", "(JII)V", (jlong)gdi->context->instance,
++		                 (jint)caps->capsSet->version, (jint)caps->capsSet->flags);
++	return status;
++}
++
++static UINT android_gfx_surface_command(RdpgfxClientContext* gfx, const RDPGFX_SURFACE_COMMAND* cmd)
++{
++	rdpGdi* gdi = gfx->custom;
++	androidContext* ctx = (androidContext*)gdi->context;
++	const UINT status = ctx->originalSurfaceCommand(gfx, cmd);
++#ifdef WITH_GFX_H264
++	if ((status == CHANNEL_RC_OK) && !ctx->reportedAvc420 && (cmd->codecId == RDPGFX_CODECID_AVC420) &&
++	    (cmd->surfaceId <= UINT16_MAX))
++	{
++		const gdiGfxSurface* surface = gfx->GetSurfaceData(gfx, (UINT16)cmd->surfaceId);
++		const char* backend = surface ? h264_context_get_output_backend(surface->h264) : nullptr;
++		if (backend)
++		{
++			JNIEnv* env = nullptr;
++			const jboolean attached = jni_attach_thread(&env);
++			if (env)
++			{
++				jstring name = (*env)->NewStringUTF(env, backend);
++				if (name)
++				{
++					freerdp_callback("OnAvc420Output", "(JLjava/lang/String;)V",
++					                 (jlong)gdi->context->instance, name);
++					(*env)->DeleteLocalRef(env, name);
++					ctx->reportedAvc420 = TRUE;
++				}
++				else if ((*env)->ExceptionCheck(env))
++				{
++					/* The optional diagnostic must not stop the decoder thread. */
++					(*env)->ExceptionClear(env);
++				}
++			}
++			if (attached)
++				jni_detach_thread();
++		}
++	}
++#endif
++	return status;
++}
++
+ static void android_OnChannelConnectedEventHandler(void* context,
+                                                    const ChannelConnectedEventArgs* e)
+ {
+@@ -102,8 +153,14 @@ static void android_OnChannelConnectedEventHandler(void* context,
+ 	{
+ 		freerdp_client_OnChannelConnectedEventHandler(context, e);
+ 		RdpgfxClientContext* gfx = (RdpgfxClientContext*)e->pInterface;
+-		if (gfx)
++		if (gfx && gfx->custom && gfx->SurfaceCommand)
++		{
+ 			gfx->UpdateWindowFromSurface = android_UpdateWindowFromSurface;
++			afc->originalCapsConfirm = gfx->CapsConfirm;
++			gfx->CapsConfirm = android_gfx_caps_confirm;
++			afc->originalSurfaceCommand = gfx->SurfaceCommand;
++			gfx->SurfaceCommand = android_gfx_surface_command;
++		}
+ 	}
+ 	else
+ 		freerdp_client_OnChannelConnectedEventHandler(context, e);
+@@ -226,6 +283,14 @@ static BOOL android_pre_connect(freerdp* instance)
+ 	WINPR_ASSERT(instance);
+ 	WINPR_ASSERT(instance->context);
+ 
++	androidContext* ctx = (androidContext*)instance->context;
++	/* freerdp_connect resets its abort event before calling PreConnect. */
++	if (InterlockedCompareExchange(&ctx->cancelled, 0, 0))
++	{
++		freerdp_set_last_error_log(instance->context, FREERDP_ERROR_CONNECT_CANCELLED);
++		return FALSE;
++	}
++
+ 	rdpSettings* settings = instance->context->settings;
+ 
+ 	if (!settings)
+@@ -373,12 +438,12 @@ static UINT android_UpdateWindowFromSurface(RdpgfxClientContext* context, gdiGfx
+ 	if (height > surface->height)
+ 		height = surface->height;
+ 
+-	if (width == 0 || height == 0)
++	if (width == 0 || height == 0 || (UINT64)width * height > 16ull * 1024 * 1024)
+ 		return CHANNEL_RC_OK;
+ 
+ 	JNIEnv* env = nullptr;
+ 	jboolean attached = jni_attach_thread(&env);
+-	if (!gJavaActivityClass || !gOnRailWindowUpdateMethod)
++	if (!env || !gJavaActivityClass || !gOnRailWindowUpdateMethod)
+ 		goto done;
+ 
+ 	const jsize nPixels = (jsize)(width * height);
+@@ -450,6 +515,14 @@ static BOOL android_post_connect(freerdp* instance)
+ 	rdpSettings* settings = instance->context->settings;
+ 	WINPR_ASSERT(settings);
+ 
++	const char* remoteApp = freerdp_settings_get_string(settings, FreeRDP_RemoteApplicationProgram);
++	if (remoteApp && *remoteApp &&
++	    !freerdp_settings_get_bool(settings, FreeRDP_RemoteApplicationMode))
++	{
++		freerdp_callback("OnRailExecuteResult", "(JII)V", (jlong)instance, (jint)-1, (jint)0);
++		return FALSE;
++	}
++
+ 	if (freerdp_settings_get_bool(settings, FreeRDP_RemoteApplicationMode) &&
+ 	    !freerdp_callback_bool_result("OnExperimentalFeature", "(JI)Z", (jlong)instance,
+ 	                                  ANDROID_EXPERIMENTAL_REMOTEAPP))
+@@ -947,7 +1020,7 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1parse_1arguments(JNIEn
+ 	argv = calloc(count, sizeof(char*));
+ 
+ 	if (!argv)
+-		return JNI_TRUE;
++		return JNI_FALSE;
+ 
+ 	for (int i = 0; i < count; i++)
+ 	{
+@@ -955,6 +1028,7 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1parse_1arguments(JNIEn
+ 		const char* raw = (*env)->GetStringUTFChars(env, str, 0);
+ 		argv[i] = _strdup(raw);
+ 		(*env)->ReleaseStringUTFChars(env, str, raw);
++		(*env)->DeleteLocalRef(env, str);
+ 	}
+ 
+ 	status =
+@@ -967,6 +1041,57 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1parse_1arguments(JNIEn
+ 	return (status == 0) ? JNI_TRUE : JNI_FALSE;
+ }
+ 
++JNIEXPORT jboolean JNICALL Java_com_freerdp_freerdpcore_services_LibFreeRDP_configureDesktop(
++    JNIEnv* env, jclass cls, jlong instance, jobjectArray arguments, jbyteArray secret)
++{
++	freerdp* inst = (freerdp*)instance;
++	if (!inst || !inst->context || !arguments || !secret)
++		return JNI_FALSE;
++
++	if (Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1parse_1arguments(
++	        env, cls, instance, arguments) != JNI_TRUE)
++		return JNI_FALSE;
++
++	const jsize length = (*env)->GetArrayLength(env, secret);
++	char* password = calloc((size_t)length + 1, 1);
++	if (!password)
++		return JNI_FALSE;
++	(*env)->GetByteArrayRegion(env, secret, 0, length, (jbyte*)password);
++	rdpSettings* settings = inst->context->settings;
++	const BOOL ok = !(*env)->ExceptionCheck(env) &&
++	                freerdp_settings_set_string(settings, FreeRDP_Password, password) &&
++	                freerdp_settings_set_uint32(settings, FreeRDP_TcpConnectTimeout, 8000) &&
++	                freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444, FALSE) &&
++	                freerdp_settings_set_bool(settings, FreeRDP_GfxAVC444v2, FALSE);
++	SecureZeroMemory(password, (size_t)length + 1);
++	free(password);
++	return ok ? JNI_TRUE : JNI_FALSE;
++}
++
++JNIEXPORT void JNICALL Java_com_freerdp_freerdpcore_services_LibFreeRDP_awaitSessionThread(
++    JNIEnv* env, jclass cls, jlong instance)
++{
++	freerdp* inst = (freerdp*)instance;
++	if (!inst || !inst->context)
++		return;
++	androidContext* ctx = (androidContext*)inst->context;
++	if (ctx->thread && (WaitForSingleObject(ctx->thread, INFINITE) == WAIT_OBJECT_0))
++	{
++		CloseHandle(ctx->thread);
++		ctx->thread = nullptr;
++	}
++}
++
++JNIEXPORT jstring JNICALL Java_com_freerdp_freerdpcore_services_LibFreeRDP_lastErrorName(
++    JNIEnv* env, jclass cls, jlong instance)
++{
++	const freerdp* inst = (freerdp*)instance;
++	if (!inst || !inst->context)
++		return nullptr;
++	return (*env)->NewStringUTF(env,
++	                           freerdp_get_last_error_name(freerdp_get_last_error(inst->context)));
++}
++
+ JNIEXPORT jboolean JNICALL Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1connect(
+     JNIEnv* env, jclass cls, jlong instance)
+ {
+@@ -1002,6 +1127,7 @@ JNIEXPORT jboolean JNICALL Java_com_freerdp_freerdpcore_services_LibFreeRDP_free
+ 	}
+ 
+ 	androidContext* ctx = (androidContext*)inst->context;
++	InterlockedExchange(&ctx->cancelled, 1);
+ 	ANDROID_EVENT* event = (ANDROID_EVENT*)android_event_disconnect_new();
+ 
+ 	if (!event)
+@@ -1204,14 +1330,20 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1clipboard_1data(
+ {
+ 	WINPR_UNUSED(cls);
+ 	freerdp* inst = (freerdp*)instance;
+-	const char* data = jdata != nullptr ? (*env)->GetStringUTFChars(env, jdata, nullptr) : nullptr;
+-	const size_t data_length = data ? (*env)->GetStringUTFLength(env, jdata) : 0;
+-	jboolean ret =
+-	    android_push_clipboard_event(inst, data, data_length, "text/plain;charset=utf-8");
+-	WLog_DBG(TAG, "send_clipboard_data: (%s)", data);
+-
+-	if (data)
+-		(*env)->ReleaseStringUTFChars(env, jdata, data);
++	const jchar* chars = jdata ? (*env)->GetStringChars(env, jdata, nullptr) : nullptr;
++	if (jdata && !chars)
++		return JNI_FALSE;
++	size_t length = 0;
++	char* data = chars ? ConvertWCharNToUtf8Alloc((const WCHAR*)chars,
++	                                              (size_t)(*env)->GetStringLength(env, jdata),
++	                                              &length)
++	                   : nullptr;
++	if (chars)
++		(*env)->ReleaseStringChars(env, jdata, chars);
++	const jboolean ret =
++	    (!jdata || data) ? android_push_clipboard_event(inst, data, length, "text/plain;charset=utf-8")
++	                     : JNI_FALSE;
++	free(data);
+ 
+ 	return ret;
+ }
+@@ -1256,12 +1388,21 @@ Java_com_freerdp_freerdpcore_services_LibFreeRDP_freerdp_1send_1monitor_1layout(
+ 	WINPR_UNUSED(cls);
+ 	freerdp* inst = (freerdp*)instance;
+ 
+-	if (!inst || !inst->context)
++	if (!inst || !inst->context || width < 200 || width > 8192 || height < 200 || height > 8192)
+ 		return JNI_FALSE;
+ 
+-	androidContext* afc = (androidContext*)inst->context;
+-	return android_disp_send_monitor_layout(afc, (UINT32)width, (UINT32)height) ? JNI_TRUE
+-	                                                                            : JNI_FALSE;
++	ANDROID_EVENT_MONITOR_LAYOUT* event = calloc(1, sizeof(*event));
++	if (!event)
++		return JNI_FALSE;
++
++	event->type = EVENT_TYPE_MONITOR_LAYOUT;
++	event->width = (UINT32)width;
++	event->height = (UINT32)height;
++	if (android_push_event(inst, (ANDROID_EVENT*)event))
++		return JNI_TRUE;
++
++	free(event);
++	return JNI_FALSE;
+ }
+ 
+ JNIEXPORT jstring JNICALL
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.h b/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.h
+index 93b3103..0d6c016 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.h
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_freerdp.h
+@@ -20,6 +20,7 @@
+ #include <freerdp/client/cliprdr.h>
+ #include <freerdp/client/disp.h>
+ #include <freerdp/client/rail.h>
++#include <freerdp/client/rdpgfx.h>
+ 
+ #include "android_event.h"
+ 
+@@ -29,6 +30,11 @@ typedef struct
+ 
+ 	ANDROID_EVENT_QUEUE* event_queue;
+ 	HANDLE thread;
++	volatile LONG cancelled;
++
++	pcRdpgfxCapsConfirm originalCapsConfirm;
++	pcRdpgfxSurfaceCommand originalSurfaceCommand;
++	BOOL reportedAvc420;
+ 
+ 	BOOL is_connected;
+ 
+@@ -42,6 +48,7 @@ typedef struct
+ 	UINT32 clipboardCapabilities;
+ 
+ 	DispClientContext* disp;
++	UINT64 dispMaxArea;
+ 	RailClientContext* rail;
+ 	BOOL railExecSent;
+ 
+diff --git a/client/Android/Studio/freeRDPCore/src/main/cpp/android_rail.c b/client/Android/Studio/freeRDPCore/src/main/cpp/android_rail.c
+index 160ba98..7e7438c 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/cpp/android_rail.c
++++ b/client/Android/Studio/freeRDPCore/src/main/cpp/android_rail.c
+@@ -41,11 +41,14 @@ static BOOL android_rail_monitored_desktop(rdpContext* context, const WINDOW_ORD
+ 			if (app && *app)
+ 			{
+ 				afc->railExecSent = TRUE;
++				freerdp_callback("OnRailLaunchRequested", "(J)V", (jlong)context->instance);
+ 				WLog_DBG(TAG, "RAIL ARC_COMPLETED -> sending exec");
+ 				UINT rc = client_rail_server_start_cmd(afc->rail);
+ 				if (rc != CHANNEL_RC_OK)
+ 				{
+ 					afc->railExecSent = FALSE;
++					freerdp_callback("OnRailExecuteResult", "(JII)V", (jlong)context->instance,
++					                 (jint)-2, (jint)rc);
+ 					WLog_ERR(TAG, "RAIL start cmd failed after ARC_COMPLETED: %u", rc);
+ 				}
+ 			}
+@@ -114,6 +117,11 @@ static UINT android_rail_server_execute_result(RailClientContext* rail,
+ 	else
+ 		WLog_DBG(TAG, "RAIL execute success");
+ 
++	const androidContext* afc = rail->custom;
++	if (afc)
++		freerdp_callback("OnRailExecuteResult", "(JII)V", (jlong)afc->common.context.instance,
++		                 (jint)execResult->execResult, (jint)execResult->rawResult);
++
+ 	return CHANNEL_RC_OK;
+ }
+ 
+@@ -201,44 +209,33 @@ static BOOL android_rail_window_state(rdpContext* context, const WINDOW_ORDER_IN
+ 
+ 	const UINT32 flags = orderInfo->fieldFlags;
+ 	const BOOL isNew = (flags & WINDOW_ORDER_STATE_NEW) != 0;
+-	const BOOL isHidden =
+-	    (flags & WINDOW_ORDER_FIELD_SHOW) && windowState->showState == WINDOW_HIDE;
++	const BOOL hasOffset = (flags & WINDOW_ORDER_FIELD_WND_OFFSET) != 0;
++	const BOOL hasSize = (flags & WINDOW_ORDER_FIELD_WND_SIZE) != 0;
++	const jlong inst = (jlong)context->instance;
++	const jlong id = (jlong)orderInfo->windowId;
+ 
+-	if (isHidden)
++	if (isNew)
+ 	{
+-		freerdp_callback("OnRailWindowHide", "(JJ)V", (jlong)context->instance,
+-		                 (jlong)orderInfo->windowId);
+-		return TRUE;
++		const jlong owner = (flags & WINDOW_ORDER_FIELD_OWNER) ? (jlong)windowState->ownerWindowId : 0;
++		freerdp_callback("OnRailWindowCreated", "(JJJ)V", inst, id, owner);
+ 	}
+ 
+-	const BOOL isShownAgain = !isNew && (flags & WINDOW_ORDER_FIELD_SHOW) && !isHidden &&
+-	                          !(flags & WINDOW_ORDER_FIELD_WND_OFFSET);
+-	if (isShownAgain)
++	if (isNew || hasOffset || hasSize)
+ 	{
+-		freerdp_callback("OnRailWindowMove", "(JJIIII)V", (jlong)context->instance,
+-		                 (jlong)orderInfo->windowId, (jint)-1, (jint)-1, (jint)-1, (jint)-1);
+-		return TRUE;
++		const jint x = hasOffset ? windowState->windowOffsetX : (isNew ? 0 : INT32_MIN);
++		const jint y = hasOffset ? windowState->windowOffsetY : (isNew ? 0 : INT32_MIN);
++		const jint w = hasSize ? (jint)windowState->windowWidth : -1;
++		const jint h = hasSize ? (jint)windowState->windowHeight : -1;
++		freerdp_callback("OnRailWindowMove", "(JJIIII)V", inst, id, x, y, w, h);
+ 	}
+ 
+-	if (isNew)
++	if (flags & WINDOW_ORDER_FIELD_SHOW)
+ 	{
+-		const BOOL hasOffset = (flags & WINDOW_ORDER_FIELD_WND_OFFSET) != 0;
+-		const BOOL hasOffsetAndSize = hasOffset && (flags & WINDOW_ORDER_FIELD_WND_SIZE) != 0;
+-		const INT32 x = hasOffset ? windowState->windowOffsetX : 0;
+-		const INT32 y = hasOffset ? windowState->windowOffsetY : 0;
+-		const INT32 w = hasOffsetAndSize ? (INT32)windowState->windowWidth : -1;
+-		const INT32 h = hasOffsetAndSize ? (INT32)windowState->windowHeight : -1;
+-		freerdp_callback("OnRailWindowMove", "(JJIIII)V", (jlong)context->instance,
+-		                 (jlong)orderInfo->windowId, (jint)x, (jint)y, (jint)w, (jint)h);
+-	}
+-	else if (flags & WINDOW_ORDER_FIELD_WND_OFFSET)
+-	{
+-		const BOOL hasSize = (flags & WINDOW_ORDER_FIELD_WND_SIZE) != 0;
+-		freerdp_callback("OnRailWindowMove", "(JJIIII)V", (jlong)context->instance,
+-		                 (jlong)orderInfo->windowId, (jint)windowState->windowOffsetX,
+-		                 (jint)windowState->windowOffsetY,
+-		                 hasSize ? (jint)windowState->windowWidth : (jint)-1,
+-		                 hasSize ? (jint)windowState->windowHeight : (jint)-1);
++		if (windowState->showState == WINDOW_HIDE || windowState->showState == WINDOW_SHOW_MINIMIZED)
++			freerdp_callback("OnRailWindowHide", "(JJ)V", inst, id);
++		else
++			freerdp_callback("OnRailWindowMove", "(JJIIII)V", inst, id, (jint)INT32_MIN,
++			                 (jint)INT32_MIN, (jint)-1, (jint)-1);
+ 	}
+ 	return TRUE;
+ }
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java
+index 8c82d6e..e55e3e6 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/application/GlobalApp.java
+@@ -12,10 +12,8 @@ package com.freerdp.freerdpcore.application;
+ 
+ import android.app.Application;
+ import androidx.appcompat.app.AppCompatDelegate;
+-import androidx.core.content.ContextCompat;
+ import android.content.Context;
+ import android.content.Intent;
+-import android.content.IntentFilter;
+ import android.net.Uri;
+ import android.os.Handler;
+ import android.os.Looper;
+@@ -23,8 +21,6 @@ import android.util.Log;
+ 
+ import com.freerdp.freerdpcore.domain.BookmarkBase;
+ import com.freerdp.freerdpcore.presentation.ApplicationSettingsActivity;
+-import com.freerdp.freerdpcore.presentation.PrintJobMonitor;
+-import com.freerdp.freerdpcore.presentation.PrintNotificationHelper;
+ import com.freerdp.freerdpcore.services.LibFreeRDP;
+ 
+ import java.util.ArrayList;
+@@ -41,7 +37,6 @@ public class GlobalApp extends Application implements LibFreeRDP.EventListener
+ {
+ 	private static final String TAG = "GlobalApp";
+ 	private static Map<Long, SessionState> sessionMap;
+-	private PrintJobMonitor printJobMonitor;
+ 
+ 	/** Per-session connection event listener. Callbacks are invoked on the main thread. */
+ 	public interface SessionEventListener
+@@ -146,15 +141,6 @@ public class GlobalApp extends Application implements LibFreeRDP.EventListener
+ 
+ 		LibFreeRDP.setEventListener(this);
+ 
+-		printJobMonitor = new PrintJobMonitor(file -> PrintNotificationHelper.notify(this, file));
+-		printJobMonitor.startWatching();
+-
+-		// init screen receiver here (this can't be declared in AndroidManifest - refer to:
+-		// http://thinkandroid.wordpress.com/2010/01/24/handling-screen-off-and-screen-on-intents/
+-		IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+-		filter.addAction(Intent.ACTION_SCREEN_OFF);
+-		ContextCompat.registerReceiver(this, new ScreenReceiver(), filter,
+-		                               ContextCompat.RECEIVER_EXPORTED);
+ 	}
+ 
+ 	// helper to send FreeRDP notifications
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/RailWindowManager.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/RailWindowManager.java
+index e9670aa..e73003b 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/RailWindowManager.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/RailWindowManager.java
+@@ -12,6 +12,8 @@ package com.freerdp.freerdpcore.presentation;
+ 
+ import android.content.Context;
+ import android.graphics.Bitmap;
++import android.graphics.Canvas;
++import android.graphics.Rect;
+ import android.os.Handler;
+ import android.os.Looper;
+ import android.view.View;
+@@ -20,73 +22,112 @@ import android.widget.FrameLayout;
+ import android.widget.ImageView;
+ 
+ import java.util.HashMap;
++import java.util.HashSet;
++import java.util.function.LongConsumer;
+ 
+-class RailWindowManager
++public class RailWindowManager
+ {
+ 	private final Context context;
+ 	private final FrameLayout container;
+ 	private final SessionView sessionView;
++	private final LongConsumer onWindowDrawn;
+ 	private final Handler ui = new Handler(Looper.getMainLooper());
+ 
+ 	private final HashMap<Long, ImageView> windows = new HashMap<>();
+ 	private final HashMap<Long, int[]> rects = new HashMap<>();
+ 	private final HashMap<Long, Bitmap> bitmaps = new HashMap<>();
++	private final HashSet<Long> hidden = new HashSet<>();
+ 	private long[] zOrder = null;
+ 	private long activeWindowId = 0;
+ 
+ 	RailWindowManager(Context context, FrameLayout container, SessionView sessionView)
+ 	{
++		this(context, container, sessionView, null);
++	}
++
++	public RailWindowManager(Context context, FrameLayout container, SessionView sessionView,
++	                         LongConsumer onWindowDrawn)
++	{
++		this.onWindowDrawn = onWindowDrawn;
+ 		this.context = context;
+ 		this.container = container;
+ 		this.sessionView = sessionView;
+ 		sessionView.setOnZoomChangedListener(zoom -> repositionAll());
+ 	}
+ 
+-	void onWindowUpdate(long windowId, int width, int height, int[] pixels)
++	public void onWindowUpdate(long windowId, int width, int height, int[] pixels)
+ 	{
+-		if (pixels == null)
++		if (pixels == null || width <= 0 || height <= 0 || (long)width * height != pixels.length)
+ 			return;
+-		ui.post(() -> handleWindowUpdate(windowId, width, height, pixels));
++		dispatch(() -> handleWindowUpdate(windowId, width, height, pixels));
+ 	}
+ 
+-	void onWindowMove(long windowId, int x, int y, int w, int h)
++	public void onWindowMove(long windowId, int x, int y, int w, int h)
+ 	{
+-		ui.post(() -> handleWindowMove(windowId, x, y, w, h));
++		dispatch(() -> handleWindowMove(windowId, x, y, w, h));
+ 	}
+ 
+-	void onWindowHide(long windowId)
++	public void onWindowHide(long windowId)
+ 	{
+-		ui.post(() -> {
++		dispatch(() -> {
++			hidden.add(windowId);
+ 			ImageView iv = windows.get(windowId);
+ 			if (iv != null)
+ 				iv.setVisibility(View.INVISIBLE);
+ 		});
+ 	}
+ 
+-	void onWindowDestroy(long windowId)
++	public void onWindowDestroy(long windowId)
+ 	{
+-		ui.post(() -> handleWindowDestroy(windowId));
++		dispatch(() -> handleWindowDestroy(windowId));
+ 	}
+ 
+-	void onSessionEnd()
++	public void onSessionEnd()
+ 	{
+-		ui.post(() -> {
++		dispatch(() -> {
+ 			clearWindows();
+ 			sessionView.setRailMode(false);
+ 		});
+ 	}
+ 
+-	void onMonitoredDesktop(long[] windowIds, long active)
++	public void onMonitoredDesktop(long[] windowIds, long active)
+ 	{
+-		ui.post(() -> handleMonitoredDesktop(windowIds, active));
++		dispatch(() -> handleMonitoredDesktop(windowIds, active));
+ 	}
+ 
+ 	// Removes all overlays; must be called on the UI thread.
+-	void clear()
++	public void clear()
+ 	{
++		ui.removeCallbacksAndMessages(null);
+ 		clearWindows();
+ 	}
+ 
++	private void dispatch(Runnable action)
++	{
++		if (Looper.myLooper() == ui.getLooper())
++			action.run();
++		else
++			ui.post(action);
++	}
++
++	public boolean isWindowVisible(long id)
++	{
++		ImageView view = windows.get(id);
++		return view != null && view.isShown() && view.getLocalVisibleRect(new Rect());
++	}
++
++	public boolean hitsWindow(float x, float y)
++	{
++		for (ImageView view : windows.values())
++		{
++			if (view.getVisibility() == View.VISIBLE && x >= view.getX() && y >= view.getY() &&
++			    x < view.getX() + view.getWidth() * view.getScaleX() &&
++			    y < view.getY() + view.getHeight() * view.getScaleY())
++				return true;
++		}
++		return false;
++	}
++
+ 	private void handleWindowUpdate(long windowId, int width, int height, int[] pixels)
+ 	{
+ 		if (container == null)
+@@ -103,7 +144,14 @@ class RailWindowManager
+ 		ImageView iv = windows.get(windowId);
+ 		if (iv == null)
+ 		{
+-			iv = new ImageView(context);
++			iv = new ImageView(context) {
++				@Override protected void onDraw(Canvas canvas)
++				{
++					super.onDraw(canvas);
++					if (onWindowDrawn != null)
++						onWindowDrawn.accept(windowId);
++				}
++			};
+ 			iv.setScaleType(ImageView.ScaleType.FIT_XY);
+ 			iv.setVisibility(View.INVISIBLE);
+ 			container.addView(iv);
+@@ -116,15 +164,16 @@ class RailWindowManager
+ 		{
+ 			iv.setImageBitmap(bm);
+ 			ViewGroup.LayoutParams lp = iv.getLayoutParams();
+-			lp.width = width;
+-			lp.height = height;
++			int[] rect = rects.get(windowId);
++			lp.width = rect != null && rect[2] > 0 ? rect[2] : width;
++			lp.height = rect != null && rect[3] > 0 ? rect[3] : height;
+ 			iv.requestLayout();
+ 		}
+ 		else
+ 		{
+ 			iv.invalidate();
+ 		}
+-		if (rects.containsKey(windowId))
++		if (rects.containsKey(windowId) && !hidden.contains(windowId))
+ 		{
+ 			position(iv, windowId);
+ 			iv.setVisibility(View.VISIBLE);
+@@ -134,29 +183,42 @@ class RailWindowManager
+ 
+ 	private void handleWindowMove(long windowId, int x, int y, int w, int h)
+ 	{
+-		if (x != -1 || y != -1)
+-			rects.put(windowId, new int[] { x, y, w, h });
++		final int unchanged = Integer.MIN_VALUE;
++		if (x == unchanged && y == unchanged && w < 0 && h < 0)
++			hidden.remove(windowId);
++		else
++		{
++			int[] rect = rects.computeIfAbsent(windowId, id -> new int[] { 0, 0, -1, -1 });
++			if (x != unchanged)
++				rect[0] = x;
++			if (y != unchanged)
++				rect[1] = y;
++			if (w > 0 && w <= 8192)
++				rect[2] = w;
++			if (h > 0 && h <= 8192)
++				rect[3] = h;
++		}
+ 		ImageView iv = windows.get(windowId);
+-		if (iv != null)
++		int[] rect = rects.get(windowId);
++		if (iv == null || rect == null)
++			return;
++
++		ViewGroup.LayoutParams lp = iv.getLayoutParams();
++		final int width = rect[2] > 0 ? rect[2] : lp.width;
++		final int height = rect[3] > 0 ? rect[3] : lp.height;
++		if (lp.width != width || lp.height != height)
+ 		{
+-			if (w > 0 && h > 0)
+-			{
+-				ViewGroup.LayoutParams lp = iv.getLayoutParams();
+-				if (lp.width != w || lp.height != h)
+-				{
+-					lp.width = w;
+-					lp.height = h;
+-					iv.requestLayout();
+-				}
+-			}
+-			position(iv, windowId);
+-			iv.setVisibility(View.VISIBLE);
+-			sessionView.setRailMode(true);
++			lp.width = width;
++			lp.height = height;
++			iv.requestLayout();
+ 		}
++		position(iv, windowId);
++		iv.setVisibility(hidden.contains(windowId) ? View.INVISIBLE : View.VISIBLE);
+ 	}
+ 
+ 	private void handleWindowDestroy(long windowId)
+ 	{
++		hidden.remove(windowId);
+ 		rects.remove(windowId);
+ 		bitmaps.remove(windowId);
+ 		ImageView iv = windows.remove(windowId);
+@@ -167,11 +229,7 @@ class RailWindowManager
+ 	private void handleMonitoredDesktop(long[] windowIds, long active)
+ 	{
+ 		if (windowIds != null)
+-		{
+ 			zOrder = windowIds;
+-			if (windowIds.length > 0)
+-				activeWindowId = windowIds[0];
+-		}
+ 		if (active != 0)
+ 			activeWindowId = active;
+ 		restack();
+@@ -189,8 +247,8 @@ class RailWindowManager
+ 				if (iv != null)
+ 					iv.bringToFront();
+ 			}
+-		if (activeWindowId != 0 &&
+-		    (zOrder == null || zOrder.length == 0 || zOrder[0] != activeWindowId))
++		// Menus and other non-activating windows may be above the active owner.
++		if (activeWindowId != 0 && (zOrder == null || zOrder.length == 0))
+ 		{
+ 			ImageView iv = windows.get(activeWindowId);
+ 			if (iv != null)
+@@ -226,6 +284,7 @@ class RailWindowManager
+ 		windows.clear();
+ 		rects.clear();
+ 		bitmaps.clear();
++		hidden.clear();
+ 		zOrder = null;
+ 		activeWindowId = 0;
+ 	}
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
+index 0d956bd..c30d75b 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionInputManager.java
+@@ -329,35 +329,39 @@ public class SessionInputManager
+ 		scrollView.setScrollEnabled(true);
+ 	}
+ 
+-	@Override public void onSessionViewLeftTouch(int x, int y, boolean down)
++	private void sendDesktopButton(int x, int y, int flags)
+ 	{
+-		if (instance == 0)
++		if (instance == 0 || bitmap == null)
+ 			return;
+ 		cancelDelayedMoveEvent();
+-		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getLeftButtonEvent(context, down));
++		x = Math.max(0, Math.min(x, bitmap.getWidth() - 1));
++		y = Math.max(0, Math.min(y, bitmap.getHeight() - 1));
++		// Some RDP servers only move the pointer on an explicit move event.
++		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getMoveEvent());
++		LibFreeRDP.sendCursorEvent(instance, x, y, flags);
++	}
++
++	@Override public void onSessionViewLeftTouch(int x, int y, boolean down)
++	{
++		sendDesktopButton(x, y, Mouse.getLeftButtonEvent(context, down));
+ 	}
+ 
+ 	@Override public void onSessionViewMiddleTouch(int x, int y, boolean down)
+ 	{
+-		if (instance == 0)
+-			return;
+-		cancelDelayedMoveEvent();
+-		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getMiddleButtonEvent(down));
++		sendDesktopButton(x, y, Mouse.getMiddleButtonEvent(down));
+ 	}
+ 
+ 	@Override public void onSessionViewRightTouch(int x, int y, boolean down)
+ 	{
+-		if (instance == 0)
+-			return;
+-		cancelDelayedMoveEvent();
+-		LibFreeRDP.sendCursorEvent(instance, x, y, Mouse.getRightButtonEvent(context, down));
++		sendDesktopButton(x, y, Mouse.getRightButtonEvent(context, down));
+ 	}
+ 
+ 	@Override public void onSessionViewMove(int x, int y)
+ 	{
+-		if (instance == 0)
++		if (instance == 0 || bitmap == null)
+ 			return;
+-		sendDelayedMoveEvent(x, y);
++		sendDelayedMoveEvent(Math.max(0, Math.min(x, bitmap.getWidth() - 1)),
++		                     Math.max(0, Math.min(y, bitmap.getHeight() - 1)));
+ 	}
+ 
+ 	@Override public void onSessionViewMouseMove(int x, int y)
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
+index 89bbf5d..11eaf3b 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/presentation/SessionView.java
+@@ -484,7 +484,8 @@ public class SessionView extends View
+ 
+ 	private class SessionGestureListener extends GestureDetector.SimpleOnGestureListener
+ 	{
+-		boolean longPressInProgress = false;
++		private boolean dragging;
++		private final int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+ 
+ 		public boolean onDown(MotionEvent e)
+ 		{
+@@ -493,39 +494,53 @@ public class SessionView extends View
+ 
+ 		public boolean onUp(MotionEvent e)
+ 		{
++			if (dragging)
++				onLongPressUp(e);
+ 			sessionViewListener.onSessionViewEndTouch();
+ 			return true;
+ 		}
+ 
+ 		public void onLongPress(MotionEvent e)
+ 		{
++			if (dragging)
++				return;
+ 			MotionEvent mappedEvent = mapTouchEvent(e);
+ 			sessionViewListener.onSessionViewBeginTouch();
+ 			sessionViewListener.onSessionViewLeftTouch((int)mappedEvent.getX(),
+ 			                                           (int)mappedEvent.getY(), true);
+-			longPressInProgress = true;
++			mappedEvent.recycle();
++			dragging = true;
+ 		}
+ 
+ 		public void onLongPressUp(MotionEvent e)
+ 		{
++			if (!dragging)
++				return;
+ 			MotionEvent mappedEvent = mapTouchEvent(e);
+ 			sessionViewListener.onSessionViewLeftTouch((int)mappedEvent.getX(),
+ 			                                           (int)mappedEvent.getY(), false);
+-			longPressInProgress = false;
+-			sessionViewListener.onSessionViewEndTouch();
++			mappedEvent.recycle();
++			dragging = false;
+ 		}
+ 
+ 		public boolean onScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY)
+ 		{
+-			if (longPressInProgress)
++			if (e2.getPointerCount() != 1)
++				return false;
++			if (!dragging)
+ 			{
+-				MotionEvent mappedEvent = mapTouchEvent(e2);
+-				sessionViewListener.onSessionViewMove((int)mappedEvent.getX(),
+-				                                      (int)mappedEvent.getY());
+-				return true;
++				float dx = e2.getX() - e1.getX();
++				float dy = e2.getY() - e1.getY();
++				if (dx * dx + dy * dy <= touchSlop * touchSlop)
++					return false;
++				onLongPress(e1);
+ 			}
+ 
+-			return false;
++			MotionEvent mappedEvent = mapTouchEvent(e2);
++			sessionViewListener.onSessionViewMove((int)mappedEvent.getX(),
++			                                      (int)mappedEvent.getY());
++			mappedEvent.recycle();
++			return true;
+ 		}
+ 
+ 		public boolean onDoubleTap(MotionEvent e)
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/services/LibFreeRDP.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/services/LibFreeRDP.java
+index 87e6f45..92f5859 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/services/LibFreeRDP.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/services/LibFreeRDP.java
+@@ -151,6 +151,12 @@ public class LibFreeRDP
+ 
+ 	private static native boolean freerdp_parse_arguments(long inst, String[] args);
+ 
++	public static native boolean configureDesktop(long inst, String[] args, byte[] password);
++
++	public static native void awaitSessionThread(long inst);
++
++	public static native String lastErrorName(long inst);
++
+ 	private static native boolean freerdp_connect(long inst);
+ 
+ 	private static native boolean freerdp_disconnect(long inst);
+@@ -733,6 +739,27 @@ public class LibFreeRDP
+ 			uiEventListener.OnGraphicsUpdate(x, y, width, height);
+ 	}
+ 
++	private static void OnDisplayControlReady(long inst, boolean ready)
++	{
++		SessionState s = GlobalApp.getSession(inst);
++		if (s != null && s.getUIEventListener() != null)
++			s.getUIEventListener().OnDisplayControlReady(ready);
++	}
++
++	private static void OnGraphicsCapabilities(long inst, int version, int flags)
++	{
++		SessionState s = GlobalApp.getSession(inst);
++		if (s != null && s.getUIEventListener() != null)
++			s.getUIEventListener().OnGraphicsCapabilities(version, flags);
++	}
++
++	private static void OnAvc420Output(long inst, String backend)
++	{
++		SessionState s = GlobalApp.getSession(inst);
++		if (s != null && s.getUIEventListener() != null)
++			s.getUIEventListener().OnAvc420Output(backend);
++	}
++
+ 	private static void OnGraphicsResize(long inst, int width, int height, int bpp)
+ 	{
+ 		SessionState s = GlobalApp.getSession(inst);
+@@ -804,6 +831,27 @@ public class LibFreeRDP
+ 			uiEventListener.OnPointerSetDefault();
+ 	}
+ 
++	private static void OnRailLaunchRequested(long inst)
++	{
++		SessionState s = GlobalApp.getSession(inst);
++		if (s != null && s.getUIEventListener() != null)
++			s.getUIEventListener().OnRailLaunchRequested();
++	}
++
++	private static void OnRailExecuteResult(long inst, int result, int rawResult)
++	{
++		SessionState s = GlobalApp.getSession(inst);
++		if (s != null && s.getUIEventListener() != null)
++			s.getUIEventListener().OnRailExecuteResult(result, rawResult);
++	}
++
++	private static void OnRailWindowCreated(long inst, long id, long owner)
++	{
++		SessionState s = GlobalApp.getSession(inst);
++		if (s != null && s.getUIEventListener() != null)
++			s.getUIEventListener().OnRailWindowCreated(id, owner);
++	}
++
+ 	private static void OnRailWindowUpdate(long inst, long windowId, int width, int height,
+ 	                                       int[] pixels)
+ 	{
+@@ -908,6 +956,11 @@ public class LibFreeRDP
+ 
+ 		void OnGraphicsResize(int width, int height, int bpp);
+ 
++		default void OnDisplayControlReady(boolean ready) {}
++		default void OnGraphicsCapabilities(int version, int flags) {}
++
++		default void OnAvc420Output(String backend) {}
++
+ 		void OnRemoteClipboardChanged(String data);
+ 
+ 		void OnRemoteClipboardImageChanged(byte[] data);
+@@ -918,6 +971,9 @@ public class LibFreeRDP
+ 
+ 		void OnPointerSetDefault();
+ 
++		default void OnRailLaunchRequested() {}
++		default void OnRailExecuteResult(int result, int rawResult) {}
++		default void OnRailWindowCreated(long id, long owner) {}
+ 		void OnRailWindowUpdate(long windowId, int width, int height, int[] pixels);
+ 
+ 		void OnRailWindowMove(long windowId, int x, int y, int w, int h);
+diff --git a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/GestureDetector.java b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/GestureDetector.java
+index db728ac..961cd4b 100644
+--- a/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/GestureDetector.java
++++ b/client/Android/Studio/freeRDPCore/src/main/java/com/freerdp/freerdpcore/utils/GestureDetector.java
+@@ -361,6 +361,7 @@ public class GestureDetector
+ 				handled |= mListener.onUp(ev);
+ 				break;
+ 			case MotionEvent.ACTION_CANCEL:
++				mListener.onUp(ev);
+ 				cancel();
+ 				break;
+ 		}
+diff --git a/client/Android/Studio/gradle/wrapper/gradle-wrapper.properties b/client/Android/Studio/gradle/wrapper/gradle-wrapper.properties
+index a9db115..cdf81b5 100644
+--- a/client/Android/Studio/gradle/wrapper/gradle-wrapper.properties
++++ b/client/Android/Studio/gradle/wrapper/gradle-wrapper.properties
+@@ -1,7 +1,8 @@
+ distributionBase=GRADLE_USER_HOME
+ distributionPath=wrapper/dists
+ distributionUrl=https\://services.gradle.org/distributions/gradle-9.6.1-bin.zip
+-networkTimeout=10000
++distributionSha256Sum=9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14
++networkTimeout=60000
+ retries=0
+ retryBackOffMs=500
+ validateDistributionUrl=true
+diff --git a/client/Android/cmake/ExternalFreeRDP.cmake b/client/Android/cmake/ExternalFreeRDP.cmake
+index 69a258e..b3dede8 100644
+--- a/client/Android/cmake/ExternalFreeRDP.cmake
++++ b/client/Android/cmake/ExternalFreeRDP.cmake
+@@ -41,7 +41,7 @@ set(FREERDP_EXTRA_CMAKE_ARGS
+     # Printer channel
+     -DCHANNEL_PRINTER_CLIENT:BOOL=ON
+     # Camera redirection (Android NDK Camera2 HAL)
+-    -DCHANNEL_RDPECAM_CLIENT:BOOL=ON
++    -DCHANNEL_RDPECAM_CLIENT:BOOL=OFF
+     -DWITH_VERBOSE_WINPR_ASSERT:BOOL=OFF
+ )
+ 
+diff --git a/include/freerdp/codec/h264.h b/include/freerdp/codec/h264.h
+index 609e8b9..34c387e 100644
+--- a/include/freerdp/codec/h264.h
++++ b/include/freerdp/codec/h264.h
+@@ -137,6 +137,8 @@ extern "C"
+ 
+ 	FREERDP_API void h264_context_free(H264_CONTEXT* h264);
+ 
++	FREERDP_API const char* h264_context_get_output_backend(const H264_CONTEXT* h264);
++
+ 	WINPR_ATTR_MALLOC(h264_context_free, 1)
+ 	WINPR_ATTR_NODISCARD
+ 	FREERDP_API H264_CONTEXT* h264_context_new(BOOL Compressor);
+diff --git a/libfreerdp/codec/h264.c b/libfreerdp/codec/h264.c
+index 637c972..aa02e1f 100644
+--- a/libfreerdp/codec/h264.c
++++ b/libfreerdp/codec/h264.c
+@@ -204,9 +204,15 @@ INT32 avc420_decompress(H264_CONTEXT* h264, const BYTE* pSrcData, UINT32 SrcSize
+ 	                           pDstData, nDstStep, regionRects, numRegionRects))
+ 		return -1002;
+ 
++	h264->decodedAvc420 = numRegionRects > 0;
+ 	return 1;
+ }
+ 
++const char* h264_context_get_output_backend(const H264_CONTEXT* h264)
++{
++	return (h264 && h264->decodedAvc420 && h264->subsystem) ? h264->subsystem->name : nullptr;
++}
++
+ WINPR_ATTR_NODISCARD
+ static BOOL allocate_h264_metablock(UINT32 QP, RECTANGLE_16* rectangles,
+                                     RDPGFX_H264_METABLOCK* meta, size_t count)
+diff --git a/libfreerdp/codec/h264.h b/libfreerdp/codec/h264.h
+index 574300b..c1a2034 100644
+--- a/libfreerdp/codec/h264.h
++++ b/libfreerdp/codec/h264.h
+@@ -79,6 +79,7 @@ extern "C"
+ 		const H264_CONTEXT_SUBSYSTEM* subsystem;
+ 		YUV_CONTEXT* yuv;
+ 
++		BOOL decodedAvc420;
+ 		BOOL encodingBuffer;
+ 		BOOL firstLumaFrameDone;
+ 		BOOL firstChromaFrameDone;
+diff --git a/libfreerdp/crypto/tls.c b/libfreerdp/crypto/tls.c
+index 2c62586..da82cbd 100644
+--- a/libfreerdp/crypto/tls.c
++++ b/libfreerdp/crypto/tls.c
+@@ -1890,7 +1890,9 @@ int tls_verify_certificate(rdpTls* tls, const rdpCertificate* cert, const char*
+ 
+ 		/* verification could not succeed with OpenSSL, use known_hosts file and prompt user for
+ 		 * manual verification */
+-		if (allowUserconfig && (!certificate_status || !hostname_match))
++		const BOOL pinnedCertificateChanged = certificate_status && hostname_match &&
++		    (freerdp_certificate_store_contains_data(tls->certificate_store, certificate_data) == -1);
++		if (allowUserconfig && (!certificate_status || !hostname_match || pinnedCertificateChanged))
+ 		{
+ 			DWORD accept_certificate = 0;
+ 			size_t pem_length = 0;

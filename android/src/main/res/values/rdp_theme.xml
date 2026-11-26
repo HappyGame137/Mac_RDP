@@ -1,0 +1,6 @@
+<resources>
+    <style name="RdpTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#115E59</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

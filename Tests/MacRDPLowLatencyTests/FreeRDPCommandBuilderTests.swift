@@ -1,6 +1,17 @@
 import XCTest
 @testable import MacRDPLowLatency
 
+final class ProcessOutputTests: XCTestCase {
+    func testCaptureDrainsOutputLargerThanAPipeBuffer() throws {
+        let result = try ProcessOutput.capture("/bin/sh", [
+            "-c", "/bin/dd if=/dev/zero bs=1048576 count=1 2>/dev/null; printf stderr-marker >&2; exit 7"
+        ])
+        XCTAssertEqual(result.status, 7)
+        XCTAssertEqual(result.text.utf8.count, 1_048_576 + "stderr-marker".utf8.count)
+        XCTAssertTrue(result.text.hasSuffix("stderr-marker"))
+    }
+}
+
 final class FreeRDPCommandBuilderTests: XCTestCase {
     func testBalancedArgumentsUseSecureStdinAndLowLatencyDefaults() {
         var configuration = ConnectionConfiguration()

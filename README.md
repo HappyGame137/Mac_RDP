@@ -2,7 +2,9 @@
 
 面向 Apple Silicon Mac 的低延迟 RDP 实验客户端。原生 SwiftUI 负责配置、Keychain 凭据和诊断，FreeRDP 3 的 SDL3 客户端负责完整 RDP/NLA、H.264、输入、剪贴板与音频。
 
-## 当前基线
+项目的主要开发方向是 RemoteApp 单应用会话。Android 客户端可按服务端发布的别名打开应用窗口，也可建立完整桌面连接。构建、安装和测试范围见 [Android 客户端](android/README.md)。
+
+## macOS 当前基线
 
 - 目标：用户配置的 Windows 主机（默认示例为 `windows-host.example:3389`）
 - v0.9 低延迟动画基线：4096 × 1716、Windows 200% 缩放、AVC420、全屏、静音、局域网模式
@@ -31,7 +33,7 @@ open "dist/Mac Low Latency RDP.app"
 
 构建产物位于 `dist/Mac Low Latency RDP.app`。
 
-`build_freerdp_videotoolbox.sh` 会校验 FreeRDP 3.30.0 官方源码的 SHA-256，随后构建 M1/arm64 专用版本并启用实验性的 Apple VideoToolbox H.264 硬件解码。客户端会优先选择该版本；Homebrew 版仍保留在系统中，便于诊断时手动回退。
+`build_freerdp_videotoolbox.sh` 会校验 FreeRDP 3.30.0 官方源码的 SHA-256，随后为 Apple Silicon 构建最低部署目标为 macOS 14.0 的版本，并启用 Apple VideoToolbox H.264 硬件解码。客户端优先选择该版本，也可使用 Homebrew 版诊断。
 
 运行命令行 A/B 脚本前，通过环境变量提供本机信息，仓库不保存用户名或主机地址：
 
@@ -40,6 +42,8 @@ MACRDP_HOST=windows-host.example \
 MACRDP_USERNAME='windows-user@example.com' \
 ./scripts/run_freerdp_ab.sh quality desktop
 ```
+
+A/B 脚本默认使用与 App 一致的 `quality`（4K 日常）预设。`balanced` 对应 3K 流畅，`latency` 与 `video` 保留用于对比帧确认、音频和 VSync 设置。
 
 ## 预设
 

@@ -92,27 +92,17 @@ enum NetworkProbe {
             let wifi = currentWiFiLink()
             let gateway = defaultGateway()
             let start = ContinuousClock.now
-            let process = Process()
-            let pipe = Pipe()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/nc")
-            process.arguments = ["-z", "-v", "-G", "3", host, String(port)]
-            process.standardOutput = pipe
-            process.standardError = pipe
-
             do {
-                try process.run()
-                process.waitUntilExit()
+                let result = try ProcessOutput.capture("/usr/bin/nc", ["-z", "-v", "-G", "3", host, String(port)])
                 let elapsed = start.duration(to: .now)
                 let components = elapsed.components
                 let milliseconds = Double(components.seconds) * 1_000
                     + Double(components.attoseconds) / 1_000_000_000_000_000
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                let output = String(decoding: data, as: UTF8.self)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let output = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 let gatewayPing = gateway.flatMap { ping(host: $0) }
                 let targetPing = ping(host: host)
                 completion(ProbeResult(
-                    reachable: process.terminationStatus == 0,
+                    reachable: result.status == 0,
                     latencyMilliseconds: milliseconds,
                     detail: output,
                     gateway: gateway,
@@ -172,39 +162,17 @@ enum NetworkProbe {
     }
 
     private static func ping(host: String) -> PingMetrics? {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/sbin/ping")
-        process.arguments = ["-c", "20", "-i", "0.2", host]
-        process.standardOutput = pipe
-        process.standardError = pipe
-        do {
-            try process.run()
-            process.waitUntilExit()
-            let output = String(
-                decoding: pipe.fileHandleForReading.readDataToEndOfFile(),
-                as: UTF8.self
-            )
-            return parsePingOutput(output)
-        } catch {
+        guard let result = try? ProcessOutput.capture("/sbin/ping", ["-c", "20", "-i", "0.2", host]) else {
             return nil
         }
+        return parsePingOutput(result.text)
     }
 
     private static func defaultGateway() -> String? {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/sbin/route")
-        process.arguments = ["-n", "get", "default"]
-        process.standardOutput = pipe
-        process.standardError = pipe
-        guard (try? process.run()) != nil else { return nil }
-        process.waitUntilExit()
-        let output = String(
-            decoding: pipe.fileHandleForReading.readDataToEndOfFile(),
-            as: UTF8.self
-        )
-        return gatewayAddress(from: output)
+        guard let result = try? ProcessOutput.capture("/sbin/route", ["-n", "get", "default"]) else {
+            return nil
+        }
+        return gatewayAddress(from: result.text)
     }
 
     private static func currentWiFiLink() -> WiFiLink? {

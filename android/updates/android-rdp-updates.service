@@ -1,0 +1,12 @@
+[Unit]
+Description=Android Low Latency RDP HTTPS updates
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/android-rdp-updates/service.env
+ExecStart=/usr/bin/python3 %h/.local/libexec/android-rdp-updates/serve.py --bind ${UPDATE_BIND} --port ${UPDATE_PORT} --directory ${UPDATE_DIRECTORY} --certificate ${UPDATE_CERTIFICATE} --key ${UPDATE_KEY}
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

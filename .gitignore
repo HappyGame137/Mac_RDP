@@ -7,6 +7,9 @@ DerivedData/
 .freerdp-build/
 backups/
 *.log
+__pycache__/
 .env
 .env.*
 !.env.example
+
+/android/.local/

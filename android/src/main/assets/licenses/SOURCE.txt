@@ -1,0 +1,13 @@
+Android Low Latency RDP
+Includes the aFreeRDP Android client components, FreeRDP, and WinPR from:
+https://github.com/FreeRDP/FreeRDP/tree/5a10d7b6b79a2fbc62e8eba77085cd356dc303a6
+Original file-level copyright notices and licenses remain with the source.
+The corresponding modified source is the above commit with
+android/patches/desktop.patch applied, together with android/src/main from the
+accompanying Mac_RDP source tree. See android/README.md for build instructions.
+
+OpenSSL 4.0.1: https://github.com/openssl/openssl/tree/openssl-4.0.1
+OpenH264 2.6.0: https://github.com/cisco/openh264/tree/v2.6.0
+uriparser 1.0.2: https://github.com/uriparser/uriparser/tree/uriparser-1.0.2
+SQLCipher Android 4.17.0: https://github.com/sqlcipher/sqlcipher-android
+AndroidX: https://android.googlesource.com/platform/frameworks/support/
